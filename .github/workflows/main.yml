@@ -1,0 +1,57 @@
+name: Build APK From ZIP
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
+
+      - name: Extract ZIP
+        run: |
+          mkdir extracted
+          unzip -o faceless-studio-ai.zip -d extracted
+
+      - name: Locate Android Project
+        run: |
+          find extracted -name "settings.gradle*" -o -name "settings.gradle.kts"
+
+      - name: Find Gradle Wrapper
+        run: |
+          find extracted -name "gradlew"
+
+      - name: Build APK
+        run: |
+          PROJECT_DIR=$(find extracted -name gradlew | head -n 1 | xargs dirname)
+
+          echo "Project found at: $PROJECT_DIR"
+
+          chmod +x "$PROJECT_DIR/gradlew"
+
+          cd "$PROJECT_DIR"
+
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: IntergalacticStudio-APK
+          path: |
+            extracted/**/build/outputs/apk/debug/*.apk
+            extracted/**/build/outputs/apk/release/*.apk
